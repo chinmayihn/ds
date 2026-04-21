@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL ENGINE</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* ── FIX 1: CSS variables must be inside :root {} ── */
+  :root {
+    --black: #080808;
+    --surface: #0f0f0f;
+    --surface2: #161616;
+    --border: #222222;
+    --red: #e63030;
+    --red-dim: #7a1a1a;
+    --white: #f0f0f0;
+    --muted: #555555;
+    --mono: 'Share Tech Mono', monospace;
+    --display: 'Bebas Neue', sans-serif;
+    --body: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--black);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--white);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    background: var(--red);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .header-status {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #999999;
+    letter-spacing: 0.1em;
+  }
+
+  .status-ok { color: #3a9e5a; }
+
+  /* ── Hero ── */
+  .hero {
+    padding: 80px 40px 60px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--red);
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hero-tag::before {
+    content: '';
+    display: inline-block;
+    width: 20px; height: 1px;
+    background: var(--red);
+  }
+
+  .hero-title {
+    font-family: var(--display);
+    font-size: clamp(52px, 8vw, 120px);
+    line-height: 0.9;
+    letter-spacing: 0.02em;
+    margin-bottom: 32px;
+  }
+
+  .hero-title span { color: var(--red); }
+
+  .hero-sub {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #999999;
+    max-width: 500px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+
+  .hero-grid {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 40%;
+    opacity: 0.04;
+    background-image:
+      linear-gradient(var(--white) 1px, transparent 1px),
+      linear-gradient(90deg, var(--white) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .hero-corner {
+    position: absolute;
+    right: 40px; top: 40px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #999999;
+    text-align: right;
+    line-height: 2;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 20px 40px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: #999999;
+    cursor: pointer;
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .tab:hover { color: var(--white); }
+
+  .tab.active {
+    color: var(--white);
+    border-bottom-color: var(--red);
+  }
+
+  .tab-num {
+    color: var(--red-dim);
+    margin-right: 8px;
+  }
+
+  /* ── Main layout ── */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: calc(100vh - 200px);
+  }
+
+  .panel {
+    padding: 48px 40px;
+    border-right: 1px solid var(--border);
+  }
+
+  .panel-right {
+    padding: 48px 40px;
+    background: var(--surface);
+    overflow-y: auto;
+    max-height: calc(100vh - 160px);
+  }
+
+  .panel-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: #aaaaaa;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .panel-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Form elements ── */
+  .field { margin-bottom: 28px; }
+
+  .field-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: #aaaaaa;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  textarea, input, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    letter-spacing: 0.02em;
+  }
+
+  textarea:focus, input:focus, select:focus {
+    border-color: var(--red);
+  }
+
+  textarea { resize: vertical; min-height: 140px; line-height: 1.6; }
+
+  select option { background: var(--surface2); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* Star rating */
+  .star-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .star {
+    width: 36px; height: 36px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: #999999;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .star:hover, .star.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: var(--white);
+  }
+
+  /* Submit button */
+  .btn {
+    width: 100%;
+    padding: 16px;
+    background: var(--red);
+    color: var(--white);
+    border: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .btn:hover { background: #c02020; }
+
+  .btn:active { transform: scale(0.99); }
+
+  .btn:disabled {
+    background: var(--border);
+    color: #999999;
+    cursor: not-allowed;
+  }
+
+  .btn-loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    animation: shimmer 1s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* ── Result panel ── */
+  .result-empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    opacity: 0.3;
+  }
+
+  .result-empty-icon {
+    font-family: var(--display);
+    font-size: 80px;
+    color: var(--border);
+  }
+
+  .result-empty p {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: #999999;
+  }
+
+  /* Verdict block */
+  .verdict-block {
+    display: none;
+    animation: fadeIn 0.4s ease;
+  }
+
+  .verdict-block.show { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .verdict-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: #999999;
+    margin-bottom: 12px;
+  }
+
+  .verdict-text {
+    font-family: var(--display);
+    font-size: 72px;
+    line-height: 1;
+    letter-spacing: 0.05em;
+  }
+
+  .verdict-REAL        { color: #3a9e5a; }
+  .verdict-SUSPICIOUS  { color: #d4840a; }
+  .verdict-FAKE        { color: var(--red); }
+
+  .verdict-scores {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .score-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: #999999;
+    margin-bottom: 4px;
+  }
+
+  .score-val {
+    font-family: var(--display);
+    font-size: 36px;
+    line-height: 1;
+  }
+
+  .score-fake  { color: var(--red); }
+  .score-trust { color: #3a9e5a; }
+
+  /* Charts row */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .chart-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: #999999;
+    margin-bottom: 16px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Meter bar */
+  .meter { margin-bottom: 32px; }
+
+  .meter-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: #999999;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .meter-track {
+    height: 3px;
+    background: var(--border);
+    position: relative;
+  }
+
+  .meter-fill {
+    height: 100%;
+    background: var(--red);
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .meter-fill.trust { background: #3a9e5a; }
+
+  /* Model breakdown */
+  .breakdown { margin-bottom: 32px; }
+
+  .breakdown-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: #999999;
+    margin-bottom: 16px;
+  }
+
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .breakdown-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #999999;
+    width: 130px;
+    flex-shrink: 0;
+  }
+
+  .breakdown-bar-track {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+  }
+
+  .breakdown-bar-fill {
+    height: 100%;
+    background: var(--red);
+    transition: width 0.8s ease;
+  }
+
+  .breakdown-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--white);
+    width: 40px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Flags */
+  .flags-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: #999999;
+    margin-bottom: 16px;
+  }
+
+  .flag-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-left: 2px solid var(--red);
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--white);
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
+
+  .flag-dot {
+    color: var(--red);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .flag-clean {
+    padding: 10px 12px;
+    border-left: 2px solid #3a9e5a;
+    background: var(--surface2);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #3a9e5a;
+  }
+
+  /* ── Business tab ── */
+  .biz-result { display: none; }
+  .biz-result.show { display: block; animation: fadeIn 0.4s ease; }
+
+  .integrity-hero {
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .integrity-num {
+    font-family: var(--display);
+    font-size: 96px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+
+  .integrity-meta { padding-bottom: 8px; }
+
+  .integrity-rec {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    padding: 6px 12px;
+    margin-bottom: 8px;
+    display: inline-block;
+  }
+
+  .rec-VERIFIED { background: #1a3a24; color: #3a9e5a; border: 1px solid #3a9e5a33; }
+  .rec-FILTERED { background: #3a2a0a; color: #d4840a; border: 1px solid #d4840a33; }
+  .rec-HIGH     { background: #3a0a0a; color: var(--red); border: 1px solid var(--red-dim); }
+
+  .integrity-biz {
+    font-family: var(--display);
+    font-size: 18px;
+    color: #999999;
+    letter-spacing: 0.1em;
+  }
+
+  .biz-breakdown {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    margin-bottom: 32px;
+  }
+
+  .biz-breakdown-item {
+    background: var(--surface2);
+    padding: 20px;
+    text-align: center;
+  }
+
+  .biz-breakdown-num {
+    font-family: var(--display);
+    font-size: 40px;
+    margin-bottom: 4px;
+  }
+
+  .biz-breakdown-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: #999999;
+  }
+
+  .num-real { color: #3a9e5a; }
+  .num-susp { color: #d4840a; }
+  .num-fake { color: var(--red); }
+
+  /* Review list */
+  .review-list-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: #999999;
+    margin-bottom: 16px;
+  }
+
+  .review-card {
+    padding: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .review-card:hover { border-color: var(--muted); }
+
+  .review-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .review-card-verdict {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    padding: 3px 8px;
+  }
+
+  .rv-REAL       { background: #1a3a24; color: #3a9e5a; }
+  .rv-SUSPICIOUS { background: #3a2a0a; color: #d4840a; }
+  .rv-FAKE       { background: #3a0a0a; color: var(--red); }
+
+  .review-card-prob {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #999999;
+  }
+
+  .review-card-text {
+    font-family: var(--body);
+    font-size: 13px;
+    color: var(--white);
+    line-height: 1.5;
+    opacity: 0.8;
+  }
+
+  .review-card-stars {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #999999;
+    margin-top: 8px;
+  }
+
+  /* ── Error toast ── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--red);
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    padding: 14px 20px;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  /* ── Loading spinner ── */
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 1px solid var(--border);
+    border-top-color: var(--red);
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Tab content visibility ── */
+  /* FIX 3: Unified tab content display logic — use a single class pattern */
+  .tab-content { display: none; }
+  .tab-content.active { display: grid; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .panel-right { max-height: none; }
+    .hero-grid { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    SENTINEL ENGINE
+  </div>
+  <div class="header-status" id="headerStatus">CONNECTING...</div>
+</header>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-corner" id="heroMeta">
+    <div>MODEL AUC —</div>
+    <div>REVIEWS —</div>
+    <div>BUSINESSES —</div>
+  </div>
+  <div class="hero-tag">FAKE REVIEW DETECTION</div>
+  <h1 class="hero-title">DETECT.<br><span>EXPOSE.</span><br>TRUST.</h1>
+  <p class="hero-sub">
+    ML-powered review analysis using stacked ensemble learning.<br>
+    Text signals + behavioral patterns + burst detection.
+  </p>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('review')">
+    <span class="tab-num">01</span> REVIEW ANALYSIS
+  </button>
+  <button class="tab" onclick="switchTab('business')">
+    <span class="tab-num">02</span> BUSINESS INTEGRITY
+  </button>
+</div>
+
+<!-- ── Tab 1: Review Analysis ── -->
+<!-- FIX 3: Both tabs use the same `tab-content` class for consistent show/hide -->
+<div class="tab-content active main" id="tab-review">
+  <!-- Left: input -->
+  <div class="panel">
+    <div class="panel-label">INPUT</div>
+
+    <div class="field">
+      <label class="field-label">REVIEW TEXT</label>
+      <textarea id="reviewText" placeholder="Paste the review text here..."></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label">STAR RATING</label>
+      <div class="star-row" id="starRow">
+        <div class="star" onclick="setStar(1)">1</div>
+        <div class="star" onclick="setStar(2)">2</div>
+        <div class="star" onclick="setStar(3)">3</div>
+        <div class="star" onclick="setStar(4)">4</div>
+        <div class="star" onclick="setStar(5)">5</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label class="field-label">BUSINESS NAME</label>
+        <!-- FIX 4: Both inputs reference the same datalist so both get populated -->
+        <input type="text" id="businessName" placeholder="e.g. Cult.fit" list="bizList">
+      </div>
+      <div class="field">
+        <label class="field-label">BUSINESS TYPE</label>
+        <select id="businessType">
+          <option value="">— SELECT —</option>
+          <option value="Clinic">Clinic</option>
+          <option value="Restaurant">Restaurant</option>
+          <option value="Fitness">Fitness</option>
+          <option value="Coaching">Coaching</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label class="field-label">REVIEWER ID (optional)</label>
+        <input type="text" id="reviewerId" placeholder="e.g. REV_1234">
+      </div>
+      <div class="field">
+        <label class="field-label">REVIEW DATE (optional)</label>
+        <input type="date" id="reviewDate">
+      </div>
+    </div>
+
+    <button class="btn" id="analyzeBtn" onclick="analyzeReview()">
+      ANALYZE REVIEW
+    </button>
+  </div>
+
+  <!-- Right: result -->
+  <div class="panel-right" id="reviewResult">
+    <div class="result-empty">
+      <div class="result-empty-icon">⬡</div>
+      <p>AWAITING INPUT</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── Tab 2: Business Integrity ── -->
+<div class="tab-content main" id="tab-business">
+  <!-- Left: input -->
+  <div class="panel">
+    <div class="panel-label">BUSINESS LOOKUP</div>
+
+    <div class="field">
+      <label class="field-label">BUSINESS NAME</label>
+      <!-- FIX 4: Share the same datalist as tab 1 so one populate call covers both -->
+      <input type="text" id="bizSearchName" placeholder="e.g. Meghana Foods" list="bizList">
+    </div>
+
+    <button class="btn" id="bizBtn" onclick="analyzeBusiness()">
+      RUN INTEGRITY REPORT
+    </button>
+
+    <div style="margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--border);">
+      <div class="panel-label" style="margin-bottom: 16px;">HOW IT WORKS</div>
+      <div style="font-family: var(--mono); font-size: 11px; color: #999999; line-height: 2.2; letter-spacing: 0.05em;">
+        01 — ML ensemble scores each review<br>
+        02 — Behavioral patterns flagged<br>
+        03 — Burst detection applied<br>
+        04 — Integrity score computed<br>
+        05 — Verdict rendered
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: result -->
+  <div class="panel-right" id="bizResult">
+    <div class="result-empty">
+      <div class="result-empty-icon">⬡</div>
+      <p>ENTER A BUSINESS NAME</p>
+    </div>
+  </div>
+</div>
+
+<!-- Shared datalist (FIX 4: one list, referenced by both inputs) -->
+<datalist id="bizList"></datalist>
+
+<!-- Error toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let selectedStar = 0;
+
+  // ── On load ──────────────────────────────────────────────
+  window.addEventListener('load', async () => {
+    try {
+      const res  = await fetch(`${API}/api/meta`);
+      const meta = await res.json();
+
+      document.getElementById('headerStatus').innerHTML =
+        `<span class="status-ok">● ONLINE</span> &nbsp;|&nbsp; AUC ${(meta.model_auc * 100).toFixed(2)}%`;
+
+      document.getElementById('heroMeta').innerHTML = `
+        <div>MODEL AUC — ${(meta.model_auc * 100).toFixed(2)}%</div>
+        <div>REVIEWS — ${meta.total_reviews.toLocaleString()}</div>
+        <div>BUSINESSES — ${meta.businesses.length}</div>
+      `;
+
+      // FIX 4: Populate the single shared datalist
+      const dl = document.getElementById('bizList');
+      meta.businesses.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b;
+        dl.appendChild(opt);
+      });
+
+      // Populate business type select with any extra types from API
+      const sel = document.getElementById('businessType');
+      (meta.business_types || []).forEach(t => {
+        if (![...sel.options].find(o => o.value === t)) {
+          const opt = document.createElement('option');
+          opt.value = t; opt.textContent = t;
+          sel.appendChild(opt);
+        }
+      });
+
+    } catch(e) {
+      document.getElementById('headerStatus').textContent = '● OFFLINE — start api.py';
+      showToast('Cannot connect to API. Run: python api.py');
+    }
+  });
+
+  // ── Tab switching ─────────────────────────────────────────
+  // FIX 3: Unified switching — both tabs use .tab-content
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+
+    if (tab === 'review') {
+      document.querySelectorAll('.tab')[0].classList.add('active');
+      document.getElementById('tab-review').classList.add('active');
+    } else {
+      document.querySelectorAll('.tab')[1].classList.add('active');
+      document.getElementById('tab-business').classList.add('active');
+    }
+  }
+
+  // ── Star rating ───────────────────────────────────────────
+  // FIX 5: Reset helper exposed for use before each analysis
+  function setStar(n) {
+    selectedStar = n;
+    document.querySelectorAll('.star').forEach((s, i) => {
+      s.classList.toggle('active', i < n);
+    });
+  }
+
+  function resetStars() {
+    selectedStar = 0;
+    document.querySelectorAll('.star').forEach(s => s.classList.remove('active'));
+  }
+
+  // ── Analyze review ────────────────────────────────────────
+  async function analyzeReview() {
+    const text = document.getElementById('reviewText').value.trim();
+    const biz  = document.getElementById('businessName').value.trim();
+    const type = document.getElementById('businessType').value;
+
+    if (!text) return showToast('Enter review text');
+    if (!selectedStar) return showToast('Select a star rating');
+    if (!biz) return showToast('Enter business name');
+    if (!type) return showToast('Select business type');
+
+    const btn = document.getElementById('analyzeBtn');
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = '<span class="spinner"></span>ANALYZING...';
+
+    try {
+      const res = await fetch(`${API}/api/analyze/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          rating: selectedStar,
+          business_name: biz,
+          business_type: type,
+          reviewer_id: document.getElementById('reviewerId').value || 'UNKNOWN',
+          review_date: document.getElementById('reviewDate').value || null,
+        })
+      });
+
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      renderReviewResult(data);
+
+    } catch(e) {
+      showToast('Analysis failed — ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = 'ANALYZE REVIEW';
+    }
+  }
+
+  function renderReviewResult(d) {
+    const container = document.getElementById('reviewResult');
+    container.innerHTML = `
+      <div class="verdict-block show">
+        <div class="panel-label">RESULT</div>
+
+        <div class="verdict-header">
+          <div>
+            <div class="verdict-label">VERDICT</div>
+            <div class="verdict-text verdict-${d.verdict}">${d.verdict}</div>
+          </div>
+          <div class="verdict-scores">
+            <div class="score-item">
+              <div class="score-label">FAKE PROBABILITY</div>
+              <div class="score-val score-fake">${d.fake_prob}%</div>
+            </div>
+            <div class="score-item">
+              <div class="score-label">TRUST SCORE</div>
+              <div class="score-val score-trust">${d.trust_score}%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-box">
+            <div class="chart-title">FAKE PROBABILITY GAUGE</div>
+            <div class="chart-wrap">
+              <canvas id="gaugeChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">SIGNAL RADAR</div>
+            <div class="chart-wrap">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="breakdown">
+          <div class="breakdown-title">MODEL BREAKDOWN</div>
+          ${breakdownRow('LIGHTGBM (BEHAVIORAL)', d.model_breakdown.lgbm)}
+          ${breakdownRow('LR — TEXT', d.model_breakdown.lr_text)}
+          ${breakdownRow('LR — FULL', d.model_breakdown.lr_full)}
+        </div>
+
+        <div class="flags">
+          <div class="flags-title">RED FLAGS (${d.flags.length})</div>
+          ${d.flags.length === 0
+            ? `<div class="flag-clean">NO FLAGS — REVIEW APPEARS ORGANIC</div>`
+            : d.flags.map(f => `
+              <div class="flag-item">
+                <span class="flag-dot">▸</span>
+                <span>${f}</span>
+              </div>`).join('')
+          }
+        </div>
+      </div>
+    `;
+
+    setTimeout(() => drawCharts(d), 80);
+  }
+
+  function drawCharts(d) {
+    if (window._gaugeChart) { window._gaugeChart.destroy(); window._gaugeChart = null; }
+    if (window._radarChart) { window._radarChart.destroy(); window._radarChart = null; }
+
+    // FIX 6: Guard against missing diagnostics object
+    const diag = d.diagnostics || {};
+
+    const gCtx = document.getElementById('gaugeChart');
+    if (!gCtx) return;
+
+    const fakeP = d.fake_prob;
+    const fillColor = fakeP >= 50 ? '#e63030'
+                    : fakeP >= 35 ? '#d4840a'
+                    : '#3a9e5a';
+
+    window._gaugeChart = new Chart(gCtx, {
+      type: 'doughnut',
+      data: {
+        datasets: [{
+          data: [fakeP, 100 - fakeP],
+          backgroundColor: [fillColor, '#1a1a1a'],
+          borderWidth: 0,
+          circumference: 180,
+          rotation: 270,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '72%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { enabled: false },
+        },
+        animation: { duration: 800, easing: 'easeInOutQuart' },
+      },
+      plugins: [{
+        id: 'gauge-label',
+        afterDraw(chart) {
+          const { ctx, chartArea: { top, left, width, height } } = chart;
+          const cx = left + width / 2;
+          const cy = top + height * 0.78;
+          ctx.save();
+          ctx.font = "bold 28px 'Bebas Neue', sans-serif";
+          ctx.fillStyle = fillColor;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(fakeP + '%', cx, cy);
+          ctx.font = "10px 'Share Tech Mono', monospace";
+          ctx.fillStyle = '#999999';
+          ctx.fillText('FAKE PROB', cx, cy + 22);
+          ctx.restore();
+        }
+      }]
+    });
+
+    const rCtx = document.getElementById('radarChart');
+    if (!rCtx) return;
+
+    // FIX 6: Safe fallbacks for each diagnostic field
+    const wordScore    = Math.min((diag.word_count    || 0) / 50 * 100, 100);
+    const lexScore     = (diag.lexical_diversity       || 0) * 100;
+    const sentScore    = (((diag.vader_compound        || 0) + 1) / 2) * 100;
+    const mismatchScore = Math.min((diag.mismatch      || 0) / 4 * 100, 100);
+    const pronounScore = Math.min((diag.pronoun_count  || 0) / 5 * 100, 100);
+    const burstScore   = Math.min((diag.burst_count    || 0) / 10 * 100, 100);
+
+    window._radarChart = new Chart(rCtx, {
+      type: 'radar',
+      data: {
+        labels: ['LENGTH', 'DIVERSITY', 'SENTIMENT', 'MISMATCH', 'PRONOUNS', 'BURST'],
+        datasets: [{
+          data: [wordScore, lexScore, sentScore, mismatchScore, pronounScore, burstScore],
+          backgroundColor: 'rgba(230, 48, 48, 0.15)',
+          borderColor: '#e63030',
+          borderWidth: 1.5,
+          pointBackgroundColor: '#e63030',
+          pointRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          r: {
+            min: 0, max: 100,
+            ticks: { display: false, stepSize: 25 },
+            grid: { color: '#222222' },
+            angleLines: { color: '#222222' },
+            pointLabels: {
+              color: '#999999',
+              font: { family: "'Share Tech Mono'", size: 9 },
+            }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0f0f0f',
+            borderColor: '#333333',
+            borderWidth: 1,
+            titleColor: '#999999',
+            bodyColor: '#ffffff',
+            titleFont: { family: "'Share Tech Mono'" },
+            bodyFont: { family: "'Share Tech Mono'" },
+          }
+        },
+        animation: { duration: 800, easing: 'easeInOutQuart' },
+      }
+    });
+  }
+
+  function breakdownRow(name, val) {
+    return `
+      <div class="breakdown-row">
+        <div class="breakdown-name">${name}</div>
+        <div class="breakdown-bar-track">
+          <div class="breakdown-bar-fill" style="width:${val}%"></div>
+        </div>
+        <div class="breakdown-val">${val}%</div>
+      </div>`;
+  }
+
+  // ── Analyze business ──────────────────────────────────────
+  async function analyzeBusiness() {
+    const name = document.getElementById('bizSearchName').value.trim();
+    if (!name) return showToast('Enter a business name');
+
+    const btn = document.getElementById('bizBtn');
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = '<span class="spinner"></span>RUNNING REPORT...';
+
+    try {
+      const res = await fetch(`${API}/api/analyze/business`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ business_name: name })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Not found');
+      }
+      const data = await res.json();
+      renderBizResult(data);
+
+    } catch(e) {
+      showToast('Error — ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = 'RUN INTEGRITY REPORT';
+    }
+  }
+
+  function renderBizResult(d) {
+    const recClass = d.recommendation.startsWith('VERIFIED') ? 'rec-VERIFIED'
+                   : d.recommendation.startsWith('FILTERED') ? 'rec-FILTERED'
+                   : 'rec-HIGH';
+
+    const intColor = d.integrity_score >= 80 ? '#3a9e5a'
+                   : d.integrity_score >= 50 ? '#d4840a'
+                   : '#e63030';
+
+    const flagged = d.reviews.filter(r => r.verdict !== 'REAL');
+
+    document.getElementById('bizResult').innerHTML = `
+      <div class="biz-result show">
+        <div class="panel-label">INTEGRITY REPORT</div>
+
+        <div class="integrity-hero">
+          <div class="integrity-num" style="color:${intColor}">${d.integrity_score}</div>
+          <div class="integrity-meta">
+            <div class="integrity-rec ${recClass}">${d.recommendation}</div>
+            <div class="integrity-biz">${d.business.toUpperCase()}</div>
+          </div>
+        </div>
+
+        <div class="biz-breakdown">
+          <div class="biz-breakdown-item">
+            <div class="biz-breakdown-num num-real">${d.breakdown.REAL}</div>
+            <div class="biz-breakdown-label">REAL</div>
+          </div>
+          <div class="biz-breakdown-item">
+            <div class="biz-breakdown-num num-susp">${d.breakdown.SUSPICIOUS}</div>
+            <div class="biz-breakdown-label">SUSPICIOUS</div>
+          </div>
+          <div class="biz-breakdown-item">
+            <div class="biz-breakdown-num num-fake">${d.breakdown.FAKE}</div>
+            <div class="biz-breakdown-label">FAKE</div>
+          </div>
+        </div>
+
+        <div class="meter" style="margin-bottom:32px">
+          <div class="meter-label">
+            <span>INTEGRITY SCORE</span><span>${d.integrity_score}/100</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill" id="bizMeter"
+              style="width:0%;background:${intColor}"></div>
+          </div>
+        </div>
+
+        <div class="review-list">
+          <div class="review-list-title">
+            ALL REVIEWS — ${d.total_reviews} TOTAL
+            ${flagged.length > 0 ? `/ ${flagged.length} FLAGGED` : ''}
+          </div>
+          ${d.reviews.map(r => `
+            <div class="review-card">
+              <div class="review-card-top">
+                <span class="review-card-verdict rv-${r.verdict}">${r.verdict}</span>
+                <span class="review-card-prob">${r.fake_prob}% FAKE</span>
+              </div>
+              <div class="review-card-text">${r.review_text}</div>
+              <div class="review-card-stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} · ${r.rating}/5</div>
+              ${r.flags && r.flags.length > 0 ? `
+                <div style="margin-top:8px">
+                  ${r.flags.slice(0, 2).map(f =>
+                    `<div class="flag-item" style="margin-bottom:4px;padding:6px 10px;font-size:10px">
+                      <span class="flag-dot">▸</span><span>${f}</span>
+                    </div>`
+                  ).join('')}
+                </div>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>
+    `;
+
+    setTimeout(() => {
+      const m = document.getElementById('bizMeter');
+      if (m) m.style.width = d.integrity_score + '%';
+    }, 50);
+  }
+
+  // ── Toast ─────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  // ── Enter key submit ──────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) analyzeReview();
+  });
+</script>
+</body>
+</html>
